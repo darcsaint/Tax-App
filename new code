@@ -1,0 +1,114 @@
+import streamlit as st
+
+# --- SECTION 1: THE LOGIC (MATH) ---
+
+def calculate_company_tax(turnover):
+    threshold = 100000000 # 100 Million Naira
+    if turnover < threshold:
+        return {
+            "status": "EXEMPT (0%)",
+            "message": "✅ Exempt! Your turnover is under ₦100m.",
+            "breakdown": ["CIT Rate: 0%", "Liability: ₦0.00"],
+            "action": "File a Zero Return to get TCC."
+        }
+    else:
+        estimated_profit = turnover * 0.20
+        tax = estimated_profit * 0.25
+        return {
+            "status": "LIABLE (25%)",
+            "message": f"⚠️ Liable. Est. Tax: ₦{tax:,.2f}",
+            "breakdown": [f"Est. Profit: ₦{estimated_profit:,.2f}", "CIT Rate: 25%"],
+            "action": "Audit required. Prepare audited accounts."
+        }
+
+def calculate_personal_tax(gross_income, annual_rent):
+    # 1. Rent Relief (Max 500k or 20%)
+    rent_relief = min(annual_rent * 0.20, 500000)
+    
+    # 2. Chargeable Income
+    chargeable_income = gross_income - rent_relief
+    
+    # 3. Tax Bands Logic
+    tax_payable = 0
+    income_to_tax = chargeable_income
+    
+    # Band 1: 0 - 800k (0%)
+    if income_to_tax <= 800000:
+        return {
+            "status": "TAX FREE", 
+            "message": "✅ You pay ₦0.00 Tax.",
+            "breakdown": [f"Reliefs: ₦{rent_relief:,.0f}"],
+            "action": "Income is within tax-free band"
+        }
+        
+    # Subtract the tax-free chunk
+    rem_income = income_to_tax - 800000
+    
+    # Band 2: Next 2.2m @ 15%
+    taxable_chunk = min(rem_income, 2200000)
+    tax_payable += taxable_chunk * 0.15
+    rem_income -= taxable_chunk
+    
+    # Band 3: Next 9m @ 18%
+    if rem_income > 0:
+        taxable_chunk = min(rem_income, 9000000)
+        tax_payable += taxable_chunk * 0.18
+        rem_income -= taxable_chunk
+
+    # Band 4: Next 13m @ 21%
+    if rem_income > 0:
+        taxable_chunk = min(rem_income, 13000000)
+        tax_payable += taxable_chunk * 0.21
+        rem_income -= taxable_chunk
+        
+    # Band 5: Next 25m @ 23%
+    if rem_income > 0:
+        taxable_chunk = min(rem_income, 25000000)
+        tax_payable += taxable_chunk * 0.23
+        rem_income -= taxable_chunk
+
+    # Band 6: Balance @ 25%
+    if rem_income > 0:
+        tax_payable += rem_income * 0.25
+        
+    return {
+        "status": "TAXABLE",
+        "message": f"💰 Your Annual Tax: ₦{tax_payable:,.2f}",
+        "breakdown": [f"Rent Relief: ₦{rent_relief:,.0f}"],
+        "action": "File PIT Return"
+    }
+
+# --- SECTION 2: THE APP INTERFACE (GUI) ---
+
+st.set_page_config(page_title="TaxEase Nigeria 2026", layout="centered")
+st.title("🇳🇬 TaxEase Nigeria")
+st.write("### The 2026 Finance Act Calculator")
+
+# The Mode Switcher
+mode = st.radio("Select Calculator Mode:", ["🏢 Company Tax (CIT)", "👤 Personal Income Tax (PIT)"])
+st.divider()
+
+if mode == "🏢 Company Tax (CIT)":
+    st.info("Check if your small business is exempt from tax.")
+    turnover = st.number_input("Annual Turnover (₦)", value=50_000_000, step=1_000_000)
+    
+    if st.button("Check CIT Status"):
+        result = calculate_company_tax(turnover)
+        if "EXEMPT" in result["status"]:
+            st.success(result["message"])
+        else:
+            st.error(result["message"])
+        st.write(f"**Action:** {result['action']}")
+
+elif mode == "👤 Personal Income Tax (PIT)":
+    st.info("Calculate your PAYE under the new progressive bands.")
+    col1, col2 = st.columns(2)
+    with col1:
+        gross = st.number_input("Gross Annual Income (₦)", value=6_000_000, step=100_000)
+    with col2:
+        rent = st.number_input("Annual Rent Paid (₦)", value=1_500_000, step=100_000)
+        
+    if st.button("Calculate My Tax"):
+        result = calculate_personal_tax(gross, rent)
+        st.success(result["message"])
+        st.json(result["breakdown"])
